@@ -3,12 +3,17 @@ import { DriverManager } from '../../src/driverManager';
 import { LocatorManager } from '../../src/locatorManager';
 import { StepExecutor } from '../../src/stepExecutor';
 import assert from 'assert';
+import * as path from 'path';
 
 const dm = new DriverManager();
-const lm = new LocatorManager('./recorded/locators/recorded.locators');
+let lm: LocatorManager;
 let executor: StepExecutor;
 
-Before(async () => {
+Before(async ({ pickle }: any) => {
+    const featureName = path.basename(pickle.uri, '.feature');
+    const locatorsPath = `./recorded/locators/${featureName}.locators`;
+    console.log(`[Before Hook] Cargando localizadores dinámicamente desde: ${locatorsPath}`);
+    lm = new LocatorManager(locatorsPath);
     await dm.init();
     executor = new StepExecutor(dm, lm);
 });

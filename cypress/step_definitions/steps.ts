@@ -2,7 +2,9 @@ import { Given, When, Then, Before } from '@badeball/cypress-cucumber-preprocess
 import { getBy, loadCache, resolve } from '../support/locator';
 
 Before(() => {
-    cy.task('getLocators').then((locators: any) => {
+    const specName = Cypress.spec.name;
+    const featureName = specName.replace('.feature', '');
+    cy.task('getLocators', featureName).then((locators: any) => {
         loadCache(locators);
     });
 });

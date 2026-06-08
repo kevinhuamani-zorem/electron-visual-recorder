@@ -36,8 +36,13 @@ export class DriverManager {
         console.log('[DriverManager] Navegando a:', url);
     }
 
-    getCurrentUrl(): string {
-        return 'chrome activo';
+    async getCurrentUrl(): Promise<string> {
+        if (!this.driver) return '';
+        try {
+            return await this.driver.getCurrentUrl();
+        } catch {
+            return 'chrome activo';
+        }
     }
 
     async executeScript(script: string, ...args: any[]): Promise<any> {

@@ -1,7 +1,8 @@
 // api viene del preload via contextBridge - no redeclarar
 const { navigate, activateInspector, verifySelector, executeStep,
         deleteStep, clearSteps, previewGherkin, generateFiles,
-        getCurrentUrl, getLocators, getSteps } = window.api;
+        getCurrentUrl, getLocators, getSteps,
+        startRecording, stopRecording, getRecordingStatus, onStepsUpdated } = window.api;
 
 // ─── ESTADO ──────────────────────────────────────────────────────────────────
 let selectedStepIndex = -1;
@@ -29,6 +30,12 @@ const btnDelete    = document.getElementById('btnDeleteStep');
 const btnClear     = document.getElementById('btnClearSteps');
 const lblStatus    = document.getElementById('lblStatus');
 const lblGenerate  = document.getElementById('lblGenerateResult');
+const btnToggleRecord = document.getElementById('btnToggleRecord');
+const saveModal    = document.getElementById('saveModal');
+const txtSaveName  = document.getElementById('txtSaveName');
+const btnConfirmSave = document.getElementById('btnConfirmSave');
+const btnCancelSave = document.getElementById('btnCancelSave');
+const btnCancelSaveBtn = document.getElementById('btnCancelSaveBtn');
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function setStatus(msg, color = '#888AAA') {
@@ -240,25 +247,90 @@ async function updatePreview() {
     if (result.success) txtGherkin.value = result.preview;
 }
 
-btnGenerate.addEventListener('click', async () => {
+// MODAL EVENTS
+function openSaveModal() {
+    saveModal.classList.add('show');
+    const defaultName = (txtFeature.value.trim() || 'flujo_grabado')
+        .toLowerCase()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_]/g, '');
+    txtSaveName.value = defaultName;
+    txtSaveName.focus();
+    txtSaveName.select();
+}
+
+function closeSaveModal() {
+    saveModal.classList.remove('show');
+}
+
+btnCancelSave.addEventListener('click', closeSaveModal);
+btnCancelSaveBtn.addEventListener('click', closeSaveModal);
+
+btnConfirmSave.addEventListener('click', async () => {
+    const saveName = txtSaveName.value.trim();
+    if (!saveName) {
+        setStatus('⚠ Debes ingresar un nombre de archivo', '#FF6600');
+        return;
+    }
+    closeSaveModal();
     disableBtn(btnGenerate, '⏳ Generando...');
+    setStatus('⏳ Generando archivos personalizados...', '#FF6600');
+
     const result = await generateFiles(
         txtFeature.value.trim() || 'Flujo grabado',
-        txtScenario.value.trim() || 'Escenario grabado'
+        txtScenario.value.trim() || 'Escenario grabado',
+        saveName
     );
     enableBtn(btnGenerate);
 
     if (result.success) {
         setGenerate(`✓ Feature: ${result.featurePath} | Locators: ${result.locatorsPath}`, 'ok');
-        setStatus('✓ Archivos generados correctamente', '#00CC00');
+        setStatus(`✓ Archivos guardados como "${saveName}" con éxito`, '#00CC00');
     } else {
         setGenerate('✗ ' + result.error, 'err');
         setStatus('✗ Error generando archivos', '#CC0000');
     }
 });
 
+btnGenerate.addEventListener('click', openSaveModal);
+
+btnToggleRecord.addEventListener('click', async () => {
+    const { isRecording } = await getRecordingStatus();
+    if (isRecording) {
+        await stopRecording();
+        btnToggleRecord.textContent = '🔴 Iniciar grabación automática';
+        btnToggleRecord.classList.remove('recording');
+        setStatus('✓ Grabación automática detenida', '#00CC00');
+        
+        // Abrir el modal de guardado automáticamente al detener
+        setTimeout(openSaveModal, 300);
+    } else {
+        setStatus('⏳ Iniciando grabación automática...', '#FF6600');
+        await startRecording();
+        btnToggleRecord.textContent = '⏹️ Detener grabación automática';
+        btnToggleRecord.classList.add('recording');
+        setStatus('🔴 Grabando automáticamente en Chrome...', '#FF0000');
+    }
+});
+
+onStepsUpdated(async (steps) => {
+    renderSteps(steps);
+    await updatePreview();
+    setStatus(`✓ Step grabado automáticamente (${steps.length} en total)`, '#00CC00');
+});
+
 window.addEventListener('DOMContentLoaded', async () => {
     setStatus('✓ Panel listo', '#00CC00');
+    
+    try {
+        const { isRecording } = await getRecordingStatus();
+        if (isRecording) {
+            btnToggleRecord.textContent = '⏹️ Detener grabación automática';
+            btnToggleRecord.classList.add('recording');
+            setStatus('🔴 Grabando automáticamente en Chrome...', '#FF0000');
+        }
+    } catch (_) {}
+
     const urlRes = await getCurrentUrl();
     if (urlRes.url && urlRes.url !== 'chrome activo') {
         txtUrl.value = urlRes.url;

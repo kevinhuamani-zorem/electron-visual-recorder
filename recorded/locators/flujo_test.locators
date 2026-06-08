@@ -1,0 +1,21 @@
+# Archivo generado por Electron Visual Recorder
+# formato: nombre_variable:@:selector
+
+div_login_container_1:@://*[@data-test="login-container"]
+input_user_name_3:@://*[@id="user-name"]
+input_password_3:@://*[@id="password"]
+input_login_button_3:@://*[@id="login-button"]
+input_login_button_4:@://*[@id="login-button"]
+input_user_name_4:@://*[@id="user-name"]
+input_login_button_5:@://*[@id="login-button"]
+button_add_to_cart_sauce_labs_bike_light_1:@://*[@id="add-to-cart-sauce-labs-bike-light"]
+a_shopping_cart_link_2:@://*[@data-test="shopping-cart-link"]
+button_checkout_3:@://*[@id="checkout"]
+input_first_name_3:@://*[@id="first-name"]
+input_last_name_3:@://*[@id="last-name"]
+input_postal_code_3:@://*[@id="postal-code"]
+input_continue_3:@://*[@id="continue"]
+div_elemento_13:@://div[normalize-space()="Cancel
+Finish"]
+button_finish_3:@://*[@id="finish"]
+button_back_to_products_2:@://*[@id="back-to-products"]

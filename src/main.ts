@@ -11,13 +11,14 @@ import { RecordedStep } from './models';
 let mainWindow: BrowserWindow | null = null;
 
 const driverManager    = new DriverManager();
-const locatorManager   = new LocatorManager('./recorded/locators/recorded.locators');
-const featureGenerator = new FeatureGenerator('./recorded/features', './recorded/locators/recorded.locators');
+const locatorManager   = new LocatorManager('in-memory');
+const featureGenerator = new FeatureGenerator('./recorded/features', 'in-memory');
 
 let xpathInspector:   XPathInspector   | null = null;
 let selectorVerifier: SelectorVerifier | null = null;
 let stepExecutor:     StepExecutor     | null = null;
 let recordedSteps:    RecordedStep[]   = [];
+let isRecording = false;
 
 function createWindow() {
     mainWindow = new BrowserWindow({
@@ -61,7 +62,12 @@ app.on('window-all-closed', async () => {
 
 ipcMain.handle('navigate', async (_, url: string) => {
     await driverManager.navigateTo(url);
-    return { success: true, url: driverManager.getCurrentUrl() };
+    const actualUrl = await driverManager.getCurrentUrl();
+    if (isRecording) {
+        recordedSteps.push({ action: 'NAVEGAR', value: actualUrl });
+        mainWindow?.webContents.send('steps-updated', recordedSteps);
+    }
+    return { success: true, url: actualUrl };
 });
 
 ipcMain.handle('activate-inspector', async () => {
@@ -93,6 +99,9 @@ ipcMain.handle('execute-step', async (_, stepData: RecordedStep) => {
     const result = await stepExecutor.execute(stepData);
     if (result.success) {
         recordedSteps.push(stepData);
+        if (isRecording) {
+            mainWindow?.webContents.send('steps-updated', recordedSteps);
+        }
     }
     return { ...result, totalSteps: recordedSteps.length };
 });
@@ -101,30 +110,50 @@ ipcMain.handle('delete-step', async (_, index: number) => {
     if (index >= 0 && index < recordedSteps.length) {
         recordedSteps.splice(index, 1);
     }
+    mainWindow?.webContents.send('steps-updated', recordedSteps);
     return { success: true, totalSteps: recordedSteps.length };
 });
 
 ipcMain.handle('clear-steps', async () => {
     recordedSteps = [];
+    locatorManager.clear();
+    mainWindow?.webContents.send('steps-updated', recordedSteps);
     return { success: true };
 });
 
 ipcMain.handle('preview-gherkin', async (_, featureName: string, scenarioName: string) => {
-    const preview = featureGenerator.preview(featureName, scenarioName, recordedSteps);
+    const safeSaveName = featureName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+    const predictedLocatorsPath = `./recorded/locators/${safeSaveName}.locators`;
+    const tempFeatureGenerator = new FeatureGenerator('./recorded/features', predictedLocatorsPath);
+    const preview = tempFeatureGenerator.preview(featureName, scenarioName, recordedSteps);
     return { success: true, preview };
 });
 
-ipcMain.handle('generate-files', async (_, featureName: string, scenarioName: string) => {
+ipcMain.handle('generate-files', async (_, featureName: string, scenarioName: string, saveName: string) => {
     if (recordedSteps.length === 0) {
         return { success: false, error: 'No hay steps grabados' };
     }
-    const filePath     = featureGenerator.generate(featureName, scenarioName, recordedSteps);
-    const locatorsPath = locatorManager.getFilePath();
-    return { success: true, featurePath: filePath, locatorsPath };
+    const safeSaveName = saveName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+    const customLocatorsPath = `./recorded/locators/${safeSaveName}.locators`;
+
+    const customFeatureGenerator = new FeatureGenerator('./recorded/features', customLocatorsPath);
+    const featurePath = customFeatureGenerator.generate(featureName, scenarioName, recordedSteps, safeSaveName);
+
+    const customLM = new LocatorManager(customLocatorsPath);
+    for (const step of recordedSteps) {
+        if (step.variableName) {
+            const selector = locatorManager.resolve(`{${step.variableName}}`);
+            if (selector && selector !== `{${step.variableName}}`) {
+                customLM.add(step.variableName, selector);
+            }
+        }
+    }
+
+    return { success: true, featurePath, locatorsPath: customLocatorsPath };
 });
 
 ipcMain.handle('get-current-url', async () => {
-    return { url: driverManager.getCurrentUrl() };
+    return { url: await driverManager.getCurrentUrl() };
 });
 
 ipcMain.handle('get-locators', async () => {
@@ -133,4 +162,61 @@ ipcMain.handle('get-locators', async () => {
 
 ipcMain.handle('get-steps', async () => {
     return { steps: recordedSteps };
+});
+
+ipcMain.handle('start-recording', async () => {
+    if (!xpathInspector) return { success: false, error: 'Inspector no iniciado' };
+    isRecording = true;
+    console.log('[Main] Grabación automática iniciada');
+    
+    if (recordedSteps.length === 0) {
+        const actualUrl = await driverManager.getCurrentUrl();
+        if (actualUrl && actualUrl !== 'chrome activo') {
+            recordedSteps.push({ action: 'NAVEGAR', value: actualUrl });
+            mainWindow?.webContents.send('steps-updated', recordedSteps);
+        }
+    }
+    
+    xpathInspector.startRecording((event: any) => {
+        if (!isRecording) return;
+        
+        let varName = '';
+        if (event.selector) {
+            varName = xpathInspector!.suggestVariableName(event.selector, event.tag || 'elemento');
+            let count = 1;
+            let originalVarName = varName;
+            while (locatorManager.exists(varName)) {
+                varName = `${originalVarName}_${count}`;
+                count++;
+            }
+            locatorManager.add(varName, event.selector);
+        }
+        
+        const step: RecordedStep = {
+            action: event.action,
+            variableName: varName || undefined,
+            selector: varName ? `{${varName}}` : event.selector || undefined,
+            value: event.value || undefined,
+            description: `Grabado automáticamente: ${event.action} en ${varName || event.selector}`
+        };
+        
+        recordedSteps.push(step);
+        console.log('[Main] Evento grabado automáticamente:', step.action, varName || '');
+        mainWindow?.webContents.send('steps-updated', recordedSteps);
+    });
+    
+    return { success: true };
+});
+
+ipcMain.handle('stop-recording', async () => {
+    isRecording = false;
+    if (xpathInspector) {
+        await xpathInspector.stopRecording();
+    }
+    console.log('[Main] Grabación automática detenida');
+    return { success: true };
+});
+
+ipcMain.handle('get-recording-status', async () => {
+    return { isRecording };
 });

@@ -24,6 +24,7 @@ export class LocatorManager {
     }
 
     private save(): void {
+        if (this.filePath === 'in-memory') return;
         const dir = path.dirname(this.filePath);
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         const lines = [
@@ -38,7 +39,14 @@ export class LocatorManager {
     add(name: string, selector: string): void {
         this.locators.set(name, selector);
         this.save();
-        console.log(`[LocatorManager] Guardado: ${name}${SEP}${selector}`);
+        if (this.filePath !== 'in-memory') {
+            console.log(`[LocatorManager] Guardado: ${name}${SEP}${selector}`);
+        }
+    }
+
+    clear(): void {
+        this.locators.clear();
+        console.log('[LocatorManager] Localizadores limpiados en memoria.');
     }
 
     resolve(variable: string): string {

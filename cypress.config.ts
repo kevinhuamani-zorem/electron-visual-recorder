@@ -6,12 +6,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const SEP           = ':@:';
-const LOCATORS_PATH = path.join(process.cwd(), 'recorded/locators/recorded.locators');
-
-function loadLocators(): Record<string, string> {
+function loadLocators(featureName?: string): Record<string, string> {
+    const filename = featureName ? `${featureName}.locators` : 'recorded.locators';
+    const locatorsPath = path.join(process.cwd(), 'recorded/locators', filename);
     const map: Record<string, string> = {};
-    if (!fs.existsSync(LOCATORS_PATH)) return map;
-    fs.readFileSync(LOCATORS_PATH, 'utf-8').split('\n').forEach(line => {
+    if (!fs.existsSync(locatorsPath)) return map;
+    fs.readFileSync(locatorsPath, 'utf-8').split('\n').forEach(line => {
         if (line.startsWith('#') || !line.trim()) return;
         const [k, ...v] = line.split(SEP);
         if (k && v.length) map[k.trim()] = v.join(SEP).trim();
@@ -36,8 +36,8 @@ export default defineConfig({
             }));
             // Task para leer locators desde Node.js
             on('task', {
-                getLocators() {
-                    return loadLocators();
+                getLocators(featureName?: string) {
+                    return loadLocators(featureName);
                 }
             });
             return config;

@@ -27,6 +27,14 @@
         <!-- PANEL IZQUIERDO -->
         <section class="panel panel-left">
 
+            <!-- GRABADOR AUTOMÁTICO -->
+            <div class="section-title">🔴 GRABADOR AUTOMÁTICO</div>
+            <button class="btn btn-red btn-full btn-record" id="btnToggleRecord">
+                🔴 Iniciar grabación automática
+            </button>
+
+            <div class="separator"></div>
+
             <!-- INSPECTOR -->
             <div class="section-title">🔍 INSPECTOR DE ELEMENTO</div>
 
@@ -146,6 +154,20 @@
     <footer class="statusbar">
         <span id="lblStatus">✓ Iniciando...</span>
     </footer>
+
+    <!-- MODAL PARA GUARDAR ARCHIVOS -->
+    <div id="saveModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" id="btnCancelSave">&times;</span>
+            <div class="modal-title">💾 Guardar Flujo Grabado</div>
+            <p class="modal-desc">Ingresa el nombre con el que se guardarán el archivo .feature y su .locators correspondiente:</p>
+            <input type="text" id="txtSaveName" class="field-input modal-input" placeholder="ej: login_saucedemo, agregar_carrito..."/>
+            <div class="modal-buttons">
+                <button class="btn btn-green" id="btnConfirmSave">Guardar</button>
+                <button class="btn btn-dark" id="btnCancelSaveBtn">Cancelar</button>
+            </div>
+        </div>
+    </div>
 
     <script src="app.js"></script>
 </body>

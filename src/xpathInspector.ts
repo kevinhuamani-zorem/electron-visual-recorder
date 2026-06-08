@@ -95,10 +95,185 @@ document.addEventListener('click', window.__clickH, true);
 document.addEventListener('keydown', window.__escH, true);
 `;
 
+const RECORDER_JS = `
+try {
+    JSON.parse(window.name);
+} catch (e) {
+    window.name = '[]';
+}
+
+function getSmartXPath(el) {
+    if (el.id) return '//*[@id="' + el.id + '"]';
+    var dt = el.getAttribute('data-test');
+    if (dt) return '//*[@data-test="' + dt + '"]';
+    var nm = el.getAttribute('name');
+    if (nm) return '//*[@name="' + nm + '"]';
+    var ph = el.getAttribute('placeholder');
+    if (ph) return '//*[@placeholder="' + ph + '"]';
+    var txt = el.innerText ? el.innerText.trim() : '';
+    if (txt && txt.length < 50)
+        return '//' + el.tagName.toLowerCase() + '[normalize-space()="' + txt + '"]';
+    var path = '';
+    var node = el;
+    while (node && node.nodeType === 1) {
+        var idx = 1, sib = node.previousSibling;
+        while (sib) {
+            if (sib.nodeType === 1 && sib.tagName === node.tagName) idx++;
+            sib = sib.previousSibling;
+        }
+        path = '/' + node.tagName.toLowerCase() + '[' + idx + ']' + path;
+        node = node.parentNode;
+    }
+    return path;
+}
+
+function pushEvent(ev) {
+    try {
+        const queue = JSON.parse(window.name || '[]');
+        queue.push(ev);
+        window.name = JSON.stringify(queue);
+    } catch(e) {
+        window.name = JSON.stringify([ev]);
+    }
+}
+
+function showRecorderBadge() {
+    var b = document.getElementById('__rec_badge');
+    if (b) b.remove();
+    var badge = document.createElement('div');
+    badge.id = '__rec_badge';
+    badge.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);' +
+        'background:#CC0000;color:white;padding:8px 20px;border-radius:20px;' +
+        'font-family:Arial;font-size:13px;font-weight:bold;z-index:9999999;' +
+        'pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,0.4);letter-spacing:0.5px;';
+    badge.innerText = '🔴 GRABANDO AUTOMÁTICAMENTE...';
+    document.body.appendChild(badge);
+}
+
+window.__cleanupRecorder = function() {
+    var b = document.getElementById('__rec_badge');
+    if (b) b.remove();
+    document.removeEventListener('click', window.__autoClickH, true);
+    document.removeEventListener('change', window.__autoChangeH, true);
+    document.body.style.cursor = 'default';
+};
+
+window.__autoClickH = function(e) {
+    const el = e.target;
+    if (!el) return;
+    const tag = el.tagName.toLowerCase();
+    const type = el.getAttribute('type') || '';
+    
+    if (tag === 'textarea' || tag === 'select') return;
+    if (tag === 'input' && !['button', 'submit', 'image', 'checkbox', 'radio'].includes(type)) return;
+    if (el.id === '__rec_badge') return;
+    
+    const prevOutline = el.style.outline;
+    el.style.outline = '2px solid #CC0000';
+    setTimeout(() => { el.style.outline = prevOutline; }, 300);
+    
+    const xpath = getSmartXPath(el);
+    pushEvent({
+        action: 'CLICK',
+        selector: xpath,
+        tag: tag
+    });
+};
+
+window.__autoChangeH = function(e) {
+    const el = e.target;
+    if (!el) return;
+    const tag = el.tagName.toLowerCase();
+    const xpath = getSmartXPath(el);
+    
+    if (tag === 'select') {
+        const selectedText = el.options[el.selectedIndex]?.text.trim() || '';
+        pushEvent({
+            action: 'SELECCIONAR',
+            selector: xpath,
+            value: selectedText,
+            tag: tag
+        });
+    } else if (tag === 'input' || tag === 'textarea') {
+        const type = el.getAttribute('type') || '';
+        if (['checkbox', 'radio'].includes(type)) return;
+        pushEvent({
+            action: 'ESCRIBIR',
+            selector: xpath,
+            value: el.value,
+            tag: tag
+        });
+    }
+};
+
+showRecorderBadge();
+document.addEventListener('click', window.__autoClickH, true);
+document.addEventListener('change', window.__autoChangeH, true);
+`;
+
 export class XPathInspector {
     private lastTag: string = 'div';
+    private isRecording: boolean = false;
 
     constructor(private dm: DriverManager) {}
+
+    async startRecording(onEvent: (event: any) => void): Promise<void> {
+        this.isRecording = true;
+        console.log('[XPathInspector] Iniciando grabación automática continua...');
+        await this.injectRecorder();
+        
+        const poll = async () => {
+            if (!this.isRecording) return;
+            try {
+                const isInjected = await this.dm.executeScript(
+                    'return typeof window.__cleanupRecorder !== "undefined";'
+                ).catch(() => false);
+
+                if (!isInjected) {
+                    await this.injectRecorder();
+                }
+
+                const events = await this.dm.executeScript(`
+                    try {
+                        const evs = JSON.parse(window.name || '[]');
+                        window.name = '[]';
+                        return evs;
+                    } catch(e) {
+                        return [];
+                    }
+                `) as any[];
+
+                if (events && events.length > 0) {
+                    for (const ev of events) {
+                        onEvent(ev);
+                    }
+                }
+            } catch (e) {
+                console.log('[XPathInspector] Polling log:', (e as Error).message);
+            }
+            if (this.isRecording) {
+                setTimeout(poll, 200);
+            }
+        };
+
+        poll();
+    }
+
+    async stopRecording(): Promise<void> {
+        this.isRecording = false;
+        try {
+            await this.dm.executeScript('if (typeof window.__cleanupRecorder === "function") window.__cleanupRecorder();');
+        } catch (_) {}
+        console.log('[XPathInspector] Grabación automática detenida.');
+    }
+
+    private async injectRecorder(): Promise<void> {
+        try {
+            await this.dm.executeScript(RECORDER_JS);
+        } catch (e) {
+            console.error('[XPathInspector] Error inyectando grabador continuo:', e);
+        }
+    }
 
     async activate(): Promise<void> {
         await this.dm.executeScript(
