@@ -65,16 +65,17 @@ export function toGherkinLine(step: RecordedStep, index: number): string {
 export function stepSummary(step: RecordedStep): string {
     const locator = step.variableName ? `{${step.variableName}}` : (step.selector || '');
     switch (step.action) {
-        case 'NAVEGAR':         return `🌐 NAVEGAR → ${step.value}`;
-        case 'CLICK':           return `👆 CLICK → ${locator}`;
-        case 'ESCRIBIR':        return `✏️ ESCRIBIR "${step.value}" → ${locator}`;
-        case 'LIMPIAR':         return `🧹 LIMPIAR → ${locator}`;
-        case 'SELECCIONAR':     return `📋 SELECCIONAR "${step.value}" → ${locator}`;
-        case 'VERIFICAR_TEXTO': return `✅ VERIFICAR TEXTO "${step.value}" → ${locator}`;
-        case 'VERIFICAR_EXISTE':return `👁️ VERIFICAR EXISTE → ${locator}`;
-        case 'VERIFICAR_NO_EXISTE': return `🚫 VERIFICAR NO EXISTE → ${locator}`;
-        case 'ESPERAR':         return `⏳ ESPERAR ${step.value}s`;
-        case 'SCREENSHOT':      return `📸 SCREENSHOT`;
+        case 'NAVEGAR':         return `NAVEGAR → ${step.value}`;
+        case 'CLICK':           return `CLICK → ${locator}`;
+        case 'ESCRIBIR':        return `ESCRIBIR "${step.value}" → ${locator}`;
+        case 'LIMPIAR':         return `LIMPIAR → ${locator}`;
+        case 'SELECCIONAR':     return `SELECCIONAR "${step.value}" → ${locator}`;
+        case 'VERIFICAR_TEXTO': return `VERIFICAR TEXTO "${step.value}" → ${locator}`;
+        case 'VERIFICAR_EXISTE':return `VERIFICAR EXISTE → ${locator}`;
+        case 'VERIFICAR_NO_EXISTE': return `VERIFICAR NO EXISTE → ${locator}`;
+        case 'ESPERAR':         return `ESPERAR ${step.value}s`;
+        case 'SCREENSHOT':      return `SCREENSHOT`;
         default:                return step.description || step.action;
     }
 }
+

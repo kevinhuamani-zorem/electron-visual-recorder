@@ -11,13 +11,13 @@
     <!-- HEADER -->
     <header class="header">
         <div class="header-left">
-            <span class="logo">🎬</span>
+            <span class="logo-icon"></span>
             <span class="title">Visual Recorder</span>
         </div>
         <div class="header-right">
             <span class="url-label">URL:</span>
             <input type="text" id="txtUrl" class="url-input" placeholder="https://..."/>
-            <button class="btn btn-blue" id="btnGo">▶ Ir</button>
+            <button class="btn btn-blue" id="btnGo">Ir</button>
         </div>
     </header>
 
@@ -28,74 +28,15 @@
         <section class="panel panel-left">
 
             <!-- GRABADOR AUTOMÁTICO -->
-            <div class="section-title">🔴 GRABADOR AUTOMÁTICO</div>
+            <div class="section-title">GRABADOR AUTOMATICO</div>
             <button class="btn btn-red btn-full btn-record" id="btnToggleRecord">
-                🔴 Iniciar grabación automática
-            </button>
-
-            <div class="separator"></div>
-
-            <!-- INSPECTOR -->
-            <div class="section-title">🔍 INSPECTOR DE ELEMENTO</div>
-
-            <button class="btn btn-purple btn-full" id="btnInspect">
-                🖱️ Seleccionar elemento en Chrome
-            </button>
-
-            <label class="field-label">Selector / XPath:</label>
-            <div class="input-row">
-                <input type="text" id="txtSelector" class="field-input"
-                       placeholder="XPath o CSS selector..."/>
-                <button class="btn btn-dark" id="btnCopy" title="Copiar">📋</button>
-            </div>
-
-            <label class="field-label">Nombre variable:</label>
-            <input type="text" id="txtVarName" class="field-input"
-                   placeholder="ej: btn_login, input_username..."/>
-
-            <button class="btn btn-navy btn-full" id="btnVerify">
-                ✅ Verificar selector
-            </button>
-
-            <div id="lblVerifyResult" class="verify-result">
-                — Ingresa un selector y presiona Verificar
-            </div>
-
-            <div class="separator"></div>
-
-            <!-- STEP -->
-            <div class="section-title">⚡ DEFINIR STEP</div>
-
-            <label class="field-label">Accion:</label>
-            <select id="cmbAction" class="field-select">
-                <option value="NAVEGAR">🌐 NAVEGAR</option>
-                <option value="CLICK" selected>👆 CLICK</option>
-                <option value="ESCRIBIR">✏️ ESCRIBIR</option>
-                <option value="LIMPIAR">🧹 LIMPIAR</option>
-                <option value="SELECCIONAR">📋 SELECCIONAR</option>
-                <option value="VERIFICAR_TEXTO">✅ VERIFICAR TEXTO</option>
-                <option value="VERIFICAR_EXISTE">👁️ VERIFICAR EXISTE</option>
-                <option value="VERIFICAR_NO_EXISTE">🚫 VERIFICAR NO EXISTE</option>
-                <option value="ESPERAR">⏳ ESPERAR</option>
-                <option value="SCREENSHOT">📸 SCREENSHOT</option>
-            </select>
-
-            <label class="field-label">Valor (texto, URL o segundos):</label>
-            <input type="text" id="txtValue" class="field-input"
-                   placeholder="ej: standard_user, https://..., 2"/>
-
-            <label class="field-label">Descripcion (opcional):</label>
-            <input type="text" id="txtDesc" class="field-input"
-                   placeholder="ej: el usuario hace click en login"/>
-
-            <button class="btn btn-green btn-full btn-execute" id="btnExecute">
-                ▶ EJECUTAR Y GUARDAR STEP
+                Iniciar grabacion automatica
             </button>
 
             <div class="separator"></div>
 
             <!-- NOMBRE CASO -->
-            <div class="section-title">📄 NOMBRE DEL CASO</div>
+            <div class="section-title">NOMBRE DEL CASO</div>
             <div class="input-row">
                 <div class="input-group">
                     <label class="field-label">Feature:</label>
@@ -116,10 +57,10 @@
 
             <!-- STEPS GRABADOS -->
             <div class="steps-header">
-                <span class="section-title">📋 STEPS GRABADOS</span>
+                <span class="section-title">STEPS GRABADOS</span>
                 <div class="steps-actions">
-                    <button class="btn btn-red-sm" id="btnDeleteStep">🗑️ Eliminar</button>
-                    <button class="btn btn-dark-sm" id="btnClearSteps">🧹 Limpiar todo</button>
+                    <button class="btn btn-red-sm" id="btnDeleteStep">Eliminar</button>
+                    <button class="btn btn-dark-sm" id="btnClearSteps">Limpiar todo</button>
                 </div>
             </div>
 
@@ -130,17 +71,17 @@
             <div class="separator"></div>
 
             <!-- PREVIEW GHERKIN -->
-            <div class="section-title">👁️ PREVIEW GHERKIN</div>
+            <div class="section-title">PREVIEW GHERKIN</div>
             <textarea id="txtGherkin" class="gherkin-preview" readonly
                       placeholder="# El Gherkin aparece aqui..."></textarea>
 
             <!-- BOTONES FINALES -->
             <div class="btn-row">
                 <button class="btn btn-navy btn-half" id="btnPreview">
-                    👁️ Actualizar Preview
+                    Actualizar Preview
                 </button>
                 <button class="btn btn-green btn-half" id="btnGenerate">
-                    💾 GENERAR ARCHIVOS
+                    GENERAR ARCHIVOS
                 </button>
             </div>
 
@@ -152,15 +93,15 @@
 
     <!-- STATUS BAR -->
     <footer class="statusbar">
-        <span id="lblStatus">✓ Iniciando...</span>
+        <span id="lblStatus">Iniciando...</span>
     </footer>
 
     <!-- MODAL PARA GUARDAR ARCHIVOS -->
     <div id="saveModal" class="modal">
         <div class="modal-content">
             <span class="modal-close" id="btnCancelSave">&times;</span>
-            <div class="modal-title">💾 Guardar Flujo Grabado</div>
-            <p class="modal-desc">Ingresa el nombre con el que se guardarán el archivo .feature y su .locators correspondiente:</p>
+            <div class="modal-title">Guardar Flujo Grabado</div>
+            <p class="modal-desc">Ingresa el nombre con el que se guardaran el archivo .feature y su .locators correspondiente:</p>
             <input type="text" id="txtSaveName" class="field-input modal-input" placeholder="ej: login_saucedemo, agregar_carrito..."/>
             <div class="modal-buttons">
                 <button class="btn btn-green" id="btnConfirmSave">Guardar</button>

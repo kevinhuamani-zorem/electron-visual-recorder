@@ -37,9 +37,6 @@ function createWindow() {
 
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
 
-    // DevTools para debug - quitar en produccion
-    mainWindow.webContents.openDevTools({ mode: 'detach' });
-
     mainWindow.on('closed', () => { mainWindow = null; });
 }
 

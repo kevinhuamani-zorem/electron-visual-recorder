@@ -40,7 +40,13 @@ body {
     min-height: 48px;
 }
 .header-left { display: flex; align-items: center; gap: 8px; }
-.logo { font-size: 18px; }
+.logo-icon {
+    width: 14px; height: 14px;
+    background: var(--red);
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 0 6px rgba(139, 0, 0, 0.5);
+}
 .title { font-size: 15px; font-weight: bold; color: var(--accent); }
 .header-right { display: flex; align-items: center; gap: 8px; }
 .url-label { color: var(--text3); font-size: 12px; }

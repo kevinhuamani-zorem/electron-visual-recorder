@@ -37,7 +37,9 @@ export class LocatorManager {
     }
 
     add(name: string, selector: string): void {
-        this.locators.set(name, selector);
+        // Sanitize: remove newlines that would break the line-based file format
+        const cleanSelector = selector.replace(/[\r\n]+/g, ' ').trim();
+        this.locators.set(name, cleanSelector);
         this.save();
         if (this.filePath !== 'in-memory') {
             console.log(`[LocatorManager] Guardado: ${name}${SEP}${selector}`);

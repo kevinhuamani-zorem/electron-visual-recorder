@@ -16,7 +16,7 @@ export function resolve(input: string): string {
 
 export function getBy(selector: string): Cypress.Chainable {
     const sel = resolve(selector);
-    if (sel.startsWith('//') || sel.startsWith('(')) {
+    if (sel.startsWith('/') || sel.startsWith('(')) {
         return cy.xpath(sel);
     }
     return cy.get(sel);
