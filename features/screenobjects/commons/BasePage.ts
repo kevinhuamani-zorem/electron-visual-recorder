@@ -12,6 +12,10 @@ export class BasePage {
         return this.lm.resolve(`{${locatorName}}`);
     }
 
+    async navigate(url: string): Promise<void> {
+        await this.driver.navigateTo(url);
+    }
+
     async click(locatorName: string): Promise<void> {
         const el = await this.driver.findElement(this.resolve(locatorName));
         await this.highlight(el, 'orange');

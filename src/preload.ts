@@ -13,4 +13,5 @@ contextBridge.exposeInMainWorld('api', {
     getLocators:       ()              => ipcRenderer.invoke('get-locators'),
     getSteps:          ()              => ipcRenderer.invoke('get-steps'),
     getLinkedStepsKeys: ()             => ipcRenderer.invoke('get-linked-steps-keys'),
+    getLocatorIndex:    ()             => ipcRenderer.invoke('get-locator-index'),
 });

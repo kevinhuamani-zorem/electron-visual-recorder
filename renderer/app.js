@@ -2,7 +2,7 @@
 const { navigate, activateInspector, verifySelector, executeStep,
         deleteStep, clearSteps, previewGherkin,
         generateFiles, getCurrentUrl, getLocators, getSteps,
-        getLinkedStepsKeys } = window.api;
+        getLinkedStepsKeys, getLocatorIndex } = window.api;
 
 // ─── ESTADO ──────────────────────────────────────────────────────────────────
 let selectedStepIndex   = -1;
@@ -15,6 +15,7 @@ const txtUrl       = document.getElementById('txtUrl');
 const btnGo        = document.getElementById('btnGo');
 const txtSelector  = document.getElementById('txtSelector');
 const txtVarName   = document.getElementById('txtVarName');
+const txtPage      = document.getElementById('txtPage');
 const btnInspect   = document.getElementById('btnInspect');
 const btnCopy      = document.getElementById('btnCopy');
 const btnVerify    = document.getElementById('btnVerify');
@@ -105,6 +106,7 @@ function stepSummary(step) {
 function clearStepFields() {
     txtSelector.value = '';
     txtVarName.value  = '';
+    txtPage.value     = '';
     txtValue.value    = '';
     txtDesc.value     = '';
     setVerify('— Ingresa un selector y presiona Verificar');
@@ -198,7 +200,8 @@ btnExecute.addEventListener('click', async () => {
         setStatus('⚠ Ingresa o selecciona un selector', '#FF6600'); return;
     }
 
-    const step = { action, variableName: varName, selector, value, description: desc };
+    const page = txtPage.value.trim();
+    const step = { action, variableName: varName, selector, value, description: desc, page: page || undefined };
     disableBtn(btnExecute, '⏳ Ejecutando...');
     setStatus('⚡ Ejecutando step...', '#FF6600');
 
@@ -211,7 +214,7 @@ btnExecute.addEventListener('click', async () => {
         const stepsRes = await getSteps();
         renderSteps(stepsRes.steps);
         await updatePreview();
-        await reloadLocatorMap(); // refrescar nombres para autocomplete
+        // El índice de locators se refresca solo al Generar Archivos (TS files)
     } else {
         setStatus('✗ Fallo: ' + result.message, '#CC0000');
     }
@@ -261,10 +264,11 @@ btnGenerate.addEventListener('click', async () => {
         const linkedInfo = result.linkedStepsPath
             ? ` | Linked: ${result.linkedStepsPath}`
             : '';
-        setGenerate(`✓ Feature: ${result.featurePath} | Locators: ${result.locatorsPath}${linkedInfo}`, 'ok');
+        setGenerate(`✓ Feature: ${result.featurePath}${linkedInfo}`, 'ok');
         setStatus('✓ Archivos generados correctamente', '#00CC00');
-        pendingLinkedMap     = {};   // limpiar después de guardar
+        pendingLinkedMap     = {};
         pendingScenarioLines = null;
+        await reloadLocatorIndex(); // refrescar índice con los nuevos TS locator files
     } else {
         setGenerate('✗ ' + result.error, 'err');
         setStatus('✗ Error generando archivos', '#CC0000');
@@ -273,27 +277,48 @@ btnGenerate.addEventListener('click', async () => {
 
 // ─── Autocomplete: Nombre variable (Inspector) ────────────────────────────────
 
+function locatorContext(entry) {
+    // "login/productsLocators.ts" → "login › products"
+    const parts = entry.file.replace('.ts', '').split('/');
+    if (parts.length === 1) return parts[0]; // "Locators"
+    const folder = parts.slice(0, -1).join(' › ');
+    const name   = parts[parts.length - 1].replace('Locators', '').replace(/([A-Z])/g, ' $1').trim().toLowerCase();
+    return name ? `${folder} › ${name}` : folder;
+}
+
 function showLocatorDropdown(dropdown, value) {
     const q = value.trim().toLowerCase();
-    const names = Object.keys(cachedLocatorMap);
-    if (!q || !names.length) { dropdown.style.display = 'none'; return; }
-    const matches = names.filter(n => n.toLowerCase().includes(q));
+    if (!q || !cachedLocatorIndex.length) { dropdown.style.display = 'none'; return; }
+
+    const matches = cachedLocatorIndex.filter(e =>
+        e.key.toLowerCase().includes(q) ||
+        e.constName.toLowerCase().includes(q) ||
+        e.file.toLowerCase().includes(q)
+    );
     if (!matches.length) { dropdown.style.display = 'none'; return; }
+
     dropdown.innerHTML = '';
-    matches.slice(0, 10).forEach(name => {
+    matches.slice(0, 10).forEach(entry => {
         const item = document.createElement('div');
-        item.className = 'autocomplete-item';
-        const idx = name.toLowerCase().indexOf(q);
-        item.innerHTML = idx >= 0
-            ? name.slice(0, idx) + `<strong>${name.slice(idx, idx + q.length)}</strong>` + name.slice(idx + q.length)
-            : name;
-        item.title = cachedLocatorMap[name]; // XPath visible en hover
+        item.className = 'autocomplete-item locator-item';
+        item.title     = entry.selector;
+
+        // Highlight en la key
+        const kq  = entry.key.toLowerCase();
+        const idx = kq.indexOf(q);
+        const keyHtml = idx >= 0
+            ? entry.key.slice(0, idx) + `<strong>${entry.key.slice(idx, idx + q.length)}</strong>` + entry.key.slice(idx + q.length)
+            : entry.key;
+
+        const ctx = locatorContext(entry);
+        item.innerHTML = `<span class="li-key">${keyHtml}</span><span class="li-ctx">${ctx}</span>`;
+
         item.addEventListener('mousedown', (e) => {
             e.preventDefault();
-            txtVarName.value  = name;
-            txtSelector.value = cachedLocatorMap[name];
+            txtVarName.value  = entry.varName;   // snake_case para usar en steps
+            txtSelector.value = entry.selector;
             dropdown.style.display = 'none';
-            setVerify(`Locator existente → ${cachedLocatorMap[name]}`, 'ok');
+            setVerify(`${entry.key} · ${ctx} → ${entry.selector}`, 'ok');
         });
         dropdown.appendChild(item);
     });
@@ -316,11 +341,11 @@ function setupVarNameAutocomplete() {
     txtVarName.addEventListener('blur',   ()  => setTimeout(() => { dropdown.style.display = 'none'; }, 180));
 }
 
-async function reloadLocatorMap() {
+async function reloadLocatorIndex() {
     try {
-        const { locators } = await getLocators();
-        cachedLocatorMap = locators || {};
-    } catch { cachedLocatorMap = {}; }
+        const { entries } = await getLocatorIndex();
+        cachedLocatorIndex = entries || [];
+    } catch { cachedLocatorIndex = []; }
 }
 
 // ─── ENLAZAR ─────────────────────────────────────────────────────────────────
@@ -333,8 +358,8 @@ const scenarioBuilder= document.getElementById('scenarioBuilder');
 let enlazarScenarioSteps = []; // [{ id, keyword, text, assignedIndices: [], existsInLinked: false }]
 let activeScenarioStepId  = null;
 let stepIdCounter = 0;
-let linkedStepsKeys = []; // Keys loaded from linked-steps.ts for autocomplete (Enlazar panel)
-let cachedLocatorMap = {}; // { name → selector } from .locators file (Inspector autocomplete)
+let linkedStepsKeys    = []; // Keys loaded from linked-steps.ts for autocomplete (Enlazar panel)
+let cachedLocatorIndex = []; // [{ key, varName, selector, constName, file }] desde TS files
 
 const KEYWORDS = ['Given', 'When', 'And', 'Then', 'But'];
 
@@ -685,6 +710,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (urlRes.url && urlRes.url !== 'chrome activo') {
         txtUrl.value = urlRes.url;
     }
+    // Inicializar estado de campos según la acción por defecto
+    cmbAction.value = 'CLICK';
+    cmbAction.dispatchEvent(new Event('change'));
     setupVarNameAutocomplete();
-    await reloadLocatorMap();
+    await reloadLocatorIndex();
 });

@@ -16,9 +16,9 @@ Given('verifica que no puede acceder', async () => {
 });
 
 Given('el usuario se logea en saucedemo', async () => {
-    await pages.basePage.type('input_user_name', 'standard_user');
-    await pages.basePage.type('input_password', 'secret_sauce');
-    await pages.basePage.click('input_login_button');
+    await pages.loginPage.type('input_user_name', 'standard_user');
+    await pages.loginPage.type('input_password', 'secret_sauce');
+    await pages.loginPage.click('input_login_button');
 });
 
 Given('el usuario seleccion 3 productos', async () => {
@@ -39,4 +39,30 @@ Given('el usuario se logea con un usuario con problemas', async () => {
     await pages.basePage.type('input_user_name', 'problem_user');
     await pages.basePage.type('input_password', 'secret_sauce');
     await pages.basePage.click('input_login_button');
+});
+
+Given('nos logeamos con un usuario valido', async () => {
+    await pages.basePage.type('input_user_name', 'standard_user');
+    await pages.basePage.type('input_password', 'secret_sauce');
+    await pages.basePage.click('input_login_button');
+});
+
+Given('selecciona 2 productos', async () => {
+    await pages.basePage.click('button_add_to_cart_sauce_labs_bike_light');
+    await pages.basePage.click('button_add_to_cart_sauce_labs_backpack');
+});
+
+Given('se logea con un usuario valido', async () => {
+    await pages.basePage.type('input_user_name', 'standard_user');
+    await pages.basePage.type('input_password', 'secret_sauce');
+    await pages.basePage.click('input_login_button');
+});
+
+Given('selecciona dos productos', async () => {
+    await pages.basePage.click('button_add_to_cart_sauce_labs_backpack');
+    await pages.basePage.click('button_add_to_cart_sauce_labs_bike_light');
+});
+
+Given('navega a saucedemo', async () => {
+    await pages.basePage.navigate('https://www.saucedemo.com/');
 });

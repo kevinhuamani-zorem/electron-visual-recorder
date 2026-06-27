@@ -11,8 +11,7 @@ export interface ScenarioLine {
 
 export class FeatureGenerator {
     constructor(
-        private featuresPath: string,
-        private locatorsPath: string
+        private featuresPath: string
     ) {}
 
     generate(featureName: string, scenarioName: string, steps: RecordedStep[]): string {
@@ -44,7 +43,6 @@ export class FeatureGenerator {
         const content = [
             `# Generado por Electron Visual Recorder (Enlazar)`,
             `# Fecha: ${date}`,
-            `# Locators: ${this.locatorsPath}`,
             '',
             `Feature: ${featureName}`,
             '',
@@ -72,14 +70,14 @@ export class FeatureGenerator {
 
         for (const [stepText, steps] of Object.entries(linkedMap)) {
             const escaped = stepText.replace(/'/g, "\\'");
-            if (current.includes(`Given('${escaped}'`)) continue; // ya existe, saltar
-
-            const filtered = steps.filter(s => s.action !== 'NAVEGAR');
-            if (filtered.length === 0) continue;
+            const alreadyExists = current.includes(`Given('${escaped}'`);
+            console.log(`[FeatureGenerator] step "${stepText}" → existe: ${alreadyExists}, acciones: ${steps.length}`);
+            if (alreadyExists) continue; // ya existe, saltar
 
             toAppend.push(`Given('${escaped}', async () => {`);
-            for (const step of filtered) {
+            for (const step of steps) {
                 const call = this.buildPageCall(step);
+                console.log(`[FeatureGenerator]   buildPageCall(${step?.action}, val="${step?.value || ''}") = "${call}"`);
                 if (call) toAppend.push(`    ${call}`);
             }
             toAppend.push(`});`);
@@ -109,11 +107,10 @@ export class FeatureGenerator {
         ];
 
         for (const [stepText, steps] of Object.entries(linkedMap)) {
-            const filtered = steps.filter(s => s.action !== 'NAVEGAR');
-            if (filtered.length === 0) continue;
+            if (steps.length === 0) continue;
             const escaped = stepText.replace(/'/g, "\\'");
             lines.push(`Given('${escaped}', async () => {`);
-            for (const step of filtered) {
+            for (const step of steps) {
                 const call = this.buildPageCall(step);
                 if (call) lines.push(`    ${call}`);
             }
@@ -129,6 +126,8 @@ export class FeatureGenerator {
         const val  = (v: string) => `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
         switch (step.action) {
+            case 'NAVEGAR':
+                return `await pages.basePage.navigate(${val(step.value || '')});`;
             case 'CLICK':
                 return `await pages.basePage.click(${val(name)});`;
             case 'ESCRIBIR':
@@ -152,12 +151,117 @@ export class FeatureGenerator {
         }
     }
 
+    // ─── LOCATORS TS: genera archivos tipados por página ─────────────────────────
+    generateLocatorsFile(steps: RecordedStep[], featureName: string): void {
+        const ACTIONS_WITH_SELECTOR = new Set([
+            'CLICK', 'ESCRIBIR', 'LIMPIAR', 'SELECCIONAR',
+            'VERIFICAR_TEXTO', 'VERIFICAR_EXISTE', 'VERIFICAR_NO_EXISTE'
+        ]);
+
+        // Agrupar entries por página
+        const byPage = new Map<string, Array<{ name: string; selector: string }>>();
+        for (const step of steps) {
+            if (!ACTIONS_WITH_SELECTOR.has(step.action)) continue;
+            const name     = step.variableName?.trim();
+            const selector = step.selector?.trim();
+            if (!name || !selector) continue;
+            const pageKey = step.page?.trim() || '__generic__';
+            if (!byPage.has(pageKey)) byPage.set(pageKey, []);
+            byPage.get(pageKey)!.push({ name, selector });
+        }
+
+        if (byPage.size === 0) return;
+
+        const locatorsBase = path.join(process.cwd(), 'features/support/Locators');
+        const safeFeature  = this.safeName(featureName);
+
+        for (const [pageKey, entries] of byPage) {
+            if (pageKey === '__generic__') {
+                const filePath = path.join(locatorsBase, 'Locators.ts');
+                this.appendToLocatorsFile(filePath, entries, 'Locators', true);
+            } else {
+                const safePage  = this.safeName(pageKey);
+                const constName = safePage.charAt(0).toUpperCase() + safePage.slice(1) + 'Locators';
+                const filePath  = path.join(locatorsBase, safeFeature, `${safePage}Locators.ts`);
+                this.appendToLocatorsFile(filePath, entries, constName, false);
+            }
+        }
+    }
+
+    private safeName(text: string): string {
+        return text.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+    }
+
+    private toConstKey(varName: string): string {
+        return varName.toUpperCase();
+    }
+
+    private appendToLocatorsFile(
+        filePath: string,
+        entries: Array<{ name: string; selector: string }>,
+        constName: string,
+        isGeneric: boolean
+    ): void {
+        const dir = path.dirname(filePath);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+
+        const escSel = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+        if (!fs.existsSync(filePath)) {
+            // Primera vez: crear archivo completo
+            const header = isGeneric
+                ? [
+                    `// AUTO-GENERADO por Electron Visual Recorder`,
+                    `// Ordena estos locators en archivos específicos por página cuando sea necesario`,
+                    ``
+                  ]
+                : [
+                    `// AUTO-GENERADO por Electron Visual Recorder`,
+                    ``
+                  ];
+            const lines = [
+                ...header,
+                `export const ${constName} = Object.freeze({`,
+                ...entries.map(e => `    ${this.toConstKey(e.name)}: '${escSel(e.selector)}',`),
+                `});`,
+                ``
+            ];
+            fs.writeFileSync(filePath, lines.join('\n'), 'utf-8');
+            console.log(`[FeatureGenerator] Locators creado: ${filePath} (${entries.length} entradas)`);
+            return;
+        }
+
+        // Archivo existe: solo agregar claves nuevas antes del cierre });
+        let content = fs.readFileSync(filePath, 'utf-8');
+        const toAdd: string[] = [];
+
+        for (const entry of entries) {
+            const key = this.toConstKey(entry.name);
+            if (content.includes(`${key}:`)) continue; // ya existe
+            toAdd.push(`    ${key}: '${escSel(entry.selector)}',`);
+        }
+
+        if (toAdd.length === 0) {
+            console.log(`[FeatureGenerator] Locators sin cambios: ${filePath}`);
+            return;
+        }
+
+        // Insertar antes del último });
+        const closingIdx = content.lastIndexOf('});');
+        if (closingIdx !== -1) {
+            content = content.slice(0, closingIdx) + toAdd.join('\n') + '\n' + content.slice(closingIdx);
+        } else {
+            content += '\n' + toAdd.join('\n');
+        }
+        fs.writeFileSync(filePath, content, 'utf-8');
+        console.log(`[FeatureGenerator] Locators actualizado: ${filePath} (+${toAdd.length} entradas)`);
+    }
+
     private buildContent(featureName: string, scenarioName: string, steps: RecordedStep[]): string {
         const date = new Date().toLocaleString('es-PE');
         const lines = [
             `# Generado por Electron Visual Recorder`,
             `# Fecha: ${date}`,
-            `# Locators: ${this.locatorsPath}`,
             '',
             `Feature: ${featureName}`,
             '',

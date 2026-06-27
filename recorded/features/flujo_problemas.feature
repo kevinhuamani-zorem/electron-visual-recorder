@@ -5,4 +5,5 @@
 Feature: Flujo problemas
 
   Scenario: Escenario grabado
+    Given navega a saucedemo
     Given el usuario se logea con un usuario con problemas

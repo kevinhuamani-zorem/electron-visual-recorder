@@ -12,8 +12,8 @@ import { RecordedStep } from './models';
 let mainWindow: BrowserWindow | null = null;
 
 const driverManager    = new DriverManager();
-const locatorManager   = new LocatorManager('./recorded/locators/recorded.locators');
-const featureGenerator = new FeatureGenerator('./recorded/features', './recorded/locators/recorded.locators');
+const locatorManager   = new LocatorManager();
+const featureGenerator = new FeatureGenerator('./recorded/features');
 
 let xpathInspector:   XPathInspector   | null = null;
 let selectorVerifier: SelectorVerifier | null = null;
@@ -37,8 +37,6 @@ function createWindow() {
 
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
 
-    // DevTools para debug - quitar en produccion
-    mainWindow.webContents.openDevTools({ mode: 'detach' });
 
     mainWindow.on('closed', () => { mainWindow = null; });
 }
@@ -132,16 +130,22 @@ ipcMain.handle('generate-files', async (
         ? featureGenerator.generateFromLines(featureName, scenarioName, scenarioLines)
         : featureGenerator.generate(featureName, scenarioName, recordedSteps);
 
-    const locatorsPath = locatorManager.getFilePath();
-
     // Generar linked-steps.ts (TypeScript real) en lugar de JSON
     let linkedStepsPath: string | null = null;
+    console.log('[Main] linkedMap recibido:', linkedMap ? JSON.stringify(Object.keys(linkedMap)) : 'null/undefined');
     if (linkedMap && Object.keys(linkedMap).length > 0) {
+        for (const [key, steps] of Object.entries(linkedMap)) {
+            console.log(`[Main]   step "${key}": ${(steps as any[]).map((s: any) => `${s.action}${s.value ? ':' + s.value : ''}`).join(', ')}`);
+        }
         linkedStepsPath = featureGenerator.generateLinkedStepsFile(linkedMap);
-        console.log('[Main] linked-steps.ts generado con', Object.keys(linkedMap).length, 'steps');
+        console.log('[Main] linked-steps.ts path:', linkedStepsPath);
     }
 
-    return { success: true, featurePath: filePath, locatorsPath, linkedStepsPath };
+    // Generar archivos TS de locators agrupados por página y recargar el índice en memoria
+    featureGenerator.generateLocatorsFile(recordedSteps, featureName);
+    locatorManager.reload();
+
+    return { success: true, featurePath: filePath, linkedStepsPath };
 });
 
 ipcMain.handle('get-current-url', async () => {
@@ -166,4 +170,51 @@ ipcMain.handle('get-linked-steps-keys', () => {
     } catch {
         return { keys: [] };
     }
+});
+
+ipcMain.handle('get-locator-index', () => {
+    const locatorsBase = path.join(process.cwd(), 'features/support/Locators');
+    if (!fs.existsSync(locatorsBase)) return { entries: [] };
+
+    const entries: Array<{
+        key: string;
+        varName: string;
+        selector: string;
+        constName: string;
+        file: string;
+    }> = [];
+
+    function scanDir(dir: string): void {
+        for (const item of fs.readdirSync(dir)) {
+            const full = path.join(dir, item);
+            if (fs.statSync(full).isDirectory()) {
+                scanDir(full);
+            } else if (item.endsWith('.ts')) {
+                const relative  = path.relative(locatorsBase, full).replace(/\\/g, '/');
+                const content   = fs.readFileSync(full, 'utf-8');
+                // Extraer nombre del export const
+                const constMatch = content.match(/export const (\w+)\s*=/);
+                const constName  = constMatch ? constMatch[1] : item.replace('.ts', '');
+                // Parsear cada línea CLAVE: 'selector'
+                const lineRe = /^\s+([A-Z][A-Z0-9_]*):\s*'([^']+)',/gm;
+                for (const m of content.matchAll(lineRe)) {
+                    entries.push({
+                        key:       m[1],
+                        varName:   m[1].toLowerCase(),
+                        selector:  m[2],
+                        constName,
+                        file:      relative,
+                    });
+                }
+            }
+        }
+    }
+
+    try {
+        scanDir(locatorsBase);
+    } catch (e) {
+        console.error('[Main] get-locator-index error:', e);
+    }
+
+    return { entries };
 });

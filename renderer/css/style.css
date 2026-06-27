@@ -335,6 +335,9 @@ body {
 .autocomplete-item:last-child { border-bottom: none; }
 .autocomplete-item:hover { background: #2A2A4A; color: var(--text); }
 .autocomplete-item strong { color: #88AAFF; font-weight: bold; }
+.locator-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.li-key { font-family: monospace; font-size: 11px; color: var(--text); flex-shrink: 0; }
+.li-ctx { font-size: 10px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn-remove-step {
     background: none; border: none;
     color: var(--text3); font-size: 14px;

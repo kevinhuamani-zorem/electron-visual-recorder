@@ -16,6 +16,7 @@ export interface RecordedStep {
     selector?: string;
     value?: string;
     description?: string;
+    page?: string;
 }
 
 export interface VerificationResult {

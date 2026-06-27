@@ -3,7 +3,7 @@ import { LocatorManager } from '../../src/locatorManager';
 import { PageFactory } from '../pageFactory';
 
 export const dm  = new DriverManager();
-export const lm  = new LocatorManager('./recorded/locators/recorded.locators');
+export const lm  = new LocatorManager();
 export let   pages: PageFactory;
 
 export function initPages(): void {
